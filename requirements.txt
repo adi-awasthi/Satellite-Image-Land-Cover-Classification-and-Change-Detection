@@ -1,0 +1,7 @@
+flask
+tensorflow
+opencv-python
+numpy
+matplotlib
+google-generativeai
+python-dotenv

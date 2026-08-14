@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Satellite Image Analysis</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header>
+        <h1>Satellite Image Analysis & Change Detection</h1>
+    </header>
+
+    <nav>
+        <button id="btn-tab-analysis" class="tab-button {% if not change_active %}active{% endif %}" onclick="switchTab('analysis')">Image Analysis</button>
+        <button id="btn-tab-change" class="tab-button {% if change_active %}active{% endif %}" onclick="switchTab('change')">Change Detection</button>
+    </nav>
+
+    <!-- IMAGE ANALYSIS SECTION -->
+    <section id="section-analysis" class="tab-section {% if not change_active %}active{% endif %}">
+        <div class="card">
+            <h3>Choose Satellite Image</h3>
+            <form action="/image-analysis" method="POST" enctype="multipart/form-data" id="form-analysis">
+                <input type="file" name="image" required onchange="previewImage(this, 'preview-analysis-orig')">
+                <button type="submit" class="btn" id="btn-analysis">Analyze Image</button>
+            </form>
+            <p id="loading-analysis" class="loading-text" style="display: none;">Processing... Please wait...</p>
+        </div>
+
+        <div class="card">
+            <h3>Visualizations</h3>
+            <div class="grid">
+                <div class="image-box">
+                    <h4>Original Image</h4>
+                    <img src="{{ original_img if analysis_active else '' }}" id="preview-analysis-orig" alt="No image uploaded">
+                </div>
+                <div class="image-box">
+                    <h4>Predicted Mask</h4>
+                    <img src="{{ mask_img if analysis_active else '' }}" alt="Analysis pending">
+                </div>
+                <div class="image-box">
+                    <h4>Overlay Image</h4>
+                    <img src="{{ overlay_img if analysis_active else '' }}" alt="Analysis pending">
+                </div>
+            </div>
+            {% if analysis_active %}
+            <div class="legend-container">
+                <span class="legend-title"><strong>Class Color Legend:</strong></span>
+                <span class="legend-item"><span class="color-box" style="background-color: #00ffff;"></span>Urban</span>
+                <span class="legend-item"><span class="color-box" style="background-color: #ffff00;"></span>Agriculture</span>
+                <span class="legend-item"><span class="color-box" style="background-color: #ff00ff;"></span>Rangeland</span>
+                <span class="legend-item"><span class="color-box" style="background-color: #00ff00;"></span>Forest</span>
+                <span class="legend-item"><span class="color-box" style="background-color: #0000ff;"></span>Water</span>
+                <span class="legend-item"><span class="color-box" style="background-color: #ffffff; border: 1px solid #000000;"></span>Barren</span>
+                <span class="legend-item"><span class="color-box" style="background-color: #000000;"></span>Unknown</span>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="grid">
+            <div class="card" style="flex: 1;">
+                <h3>Land Cover Statistics</h3>
+                <table>
+                    <tr><th>Class</th><th>Percentage</th></tr>
+                    {% for name in ['Urban', 'Vegetation', 'Water', 'Barren'] %}
+                    <tr>
+                        <td>{{ name }}</td>
+                        <td>{{ stats.get(name, '--') if analysis_active else '--' }} %</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+            <div class="card" style="flex: 1;">
+                <h3>Generated summary Report</h3>
+                <pre style="white-space: pre-wrap; word-wrap: break-word;">{{ report if analysis_active else 'Report will appear after processing.' }}</pre>
+            </div>
+        </div>
+
+        <div class="card" style="text-align: center;">
+            <button class="btn" onclick="alert('Download Mask feature is coming soon.')">Download Mask</button>
+            <button class="btn" style="margin-left: 10px;" onclick="alert('Download Report feature is coming soon.')">Download Report</button>
+        </div>
+    </section>
+
+    <!-- CHANGE DETECTION SECTION -->
+    <section id="section-change" class="tab-section {% if change_active %}active{% endif %}">
+        <div class="card">
+            <h3>Configure Change Detection</h3>
+            <form action="/change-detection" method="POST" enctype="multipart/form-data" id="form-change">
+                <div class="grid">
+                    <div style="flex: 1; padding: 15px; border-radius: 4px; background-color: #fafafa;">
+                        <h4>Image 1 (Before)</h4>
+                        <input type="file" name="image_before" required onchange="previewImage(this, 'preview-change-before')">
+                        <input type="number" name="year_before" placeholder="Enter Year (e.g. 2020)" required style="width: 100%; margin-top: 10px; padding: 5px;">
+                    </div>
+                    <div style="flex: 1; padding: 15px; border-radius: 4px; background-color: #fafafa;">
+                        <h4>Image 2 (After)</h4>
+                        <input type="file" name="image_after" required onchange="previewImage(this, 'preview-change-after')">
+                        <input type="number" name="year_after" placeholder="Enter Year (e.g. 2025)" required style="width: 100%; margin-top: 10px; padding: 5px;">
+                    </div>
+                </div>
+                <button type="submit" class="btn" id="btn-change" style="width: 100%; margin-top: 15px;">Detect Changes</button>
+            </form>
+            <p id="loading-change" class="loading-text" style="display: none;">Processing... Please wait...</p>
+        </div>
+
+        <!-- Visualizations Card for original inputs and predicted class masks -->
+        <div class="card">
+            <h3>Visualizations (Original Images & Predicted Masks)</h3>
+            
+            <!-- Row 1: Original satellite images -->
+            <div class="grid">
+                <div class="image-box">
+                    <h4>Image 1 ({{ year_before if change_active else 'Before' }})</h4>
+                    {% if change_active and image_before_orig %}
+                        <img src="{{ image_before_orig }}" id="preview-change-before" alt="Original Image 1">
+                    {% else %}
+                        <img src="" id="preview-change-before" alt="No image uploaded" class="placeholder-img">
+                    {% endif %}
+                </div>
+                <div class="image-box">
+                    <h4>Image 2 ({{ year_after if change_active else 'After' }})</h4>
+                    {% if change_active and image_after_orig %}
+                        <img src="{{ image_after_orig }}" id="preview-change-after" alt="Original Image 2">
+                    {% else %}
+                        <img src="" id="preview-change-after" alt="No image uploaded" class="placeholder-img">
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Row 2: Predicted classification masks -->
+            <div class="grid" style="margin-top: 20px;">
+                <div class="image-box">
+                    <h4>Predicted Mask 1 ({{ year_before if change_active else 'Before' }})</h4>
+                    {% if change_active and mask_before_img %}
+                        <img src="{{ mask_before_img }}" alt="Predicted Mask 1">
+                    {% else %}
+                        <img src="" alt="Mask pending analysis" class="placeholder-img">
+                    {% endif %}
+                </div>
+                <div class="image-box">
+                    <h4>Predicted Mask 2 ({{ year_after if change_active else 'After' }})</h4>
+                    {% if change_active and mask_after_img %}
+                        <img src="{{ mask_after_img }}" alt="Predicted Mask 2">
+                    {% else %}
+                        <img src="" alt="Mask pending analysis" class="placeholder-img">
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Change Map</h3>
+            <div class="image-box" style="max-width: 400px; margin: 0 auto;">
+                <h4>Visual Change Map</h4>
+                <img src="{{ change_map_img if change_active else '' }}" alt="Detection pending">
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card" style="flex: 1;">
+                <h3>Change Statistics</h3>
+                <table>
+                    <tr><th>Class</th><th>Before %</th><th>After %</th><th>Delta %</th></tr>
+                    {% for name in ['Urban', 'Vegetation', 'Water', 'Barren'] %}
+                    <tr>
+                        <td>{{ name }}</td>
+                        <td>{{ changes.get(name, {}).get('before', '--') if change_active else '--' }}</td>
+                        <td>{{ changes.get(name, {}).get('after', '--') if change_active else '--' }}</td>
+                        <td>{{ changes.get(name, {}).get('change', '--') if change_active else '--' }} %</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+            <div class="card" style="flex: 1;">
+                <h3>Generated Summary</h3>
+                <p>{{ report if change_active else 'Summary will appear after comparison.' }}</p>
+            </div>
+        </div>
+    </section>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

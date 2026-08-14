@@ -1,0 +1,33 @@
+# Environment / secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Datasets (too large for git; see README for how to obtain)
+deep_globe_dataset/
+deep_globe_dataset.zip
+data_resized/
+data/
+
+# Trained models (large binary artifacts; see README)
+trained_model/
+
+# Runtime-generated files (recreated automatically by the app)
+uploads/*
+outputs/*
+!uploads/.gitkeep
+!outputs/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
